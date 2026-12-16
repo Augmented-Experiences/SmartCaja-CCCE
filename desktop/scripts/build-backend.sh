@@ -64,6 +64,10 @@ mkdir -p desktop/src-tauri/binaries
 SIDECAR="desktop/src-tauri/binaries/backend-${TRIPLE}"
 cp "desktop/backend/dist/backend" "$SIDECAR"
 chmod +x "$SIDECAR"
+if [[ "$(uname -s)" == "Darwin" && -z "${APPLE_CERTIFICATE:-}" ]]; then
+  codesign --force --sign - "$SIDECAR"
+  echo "==> Sidecar ad-hoc (sin certificado Developer ID)"
+fi
 echo "==> Sidecar listo: $SIDECAR"
 echo ""
 
@@ -72,8 +76,7 @@ sign_bundled_sidecar() {
     return
   fi
   if [[ -z "${APPLE_CERTIFICATE:-}" || -z "${APPLE_SIGNING_IDENTITY:-}" || -z "${APPLE_CERTIFICATE_PASSWORD:-}" ]]; then
-    echo "ERROR: falta el certificado de Developer ID. No se genera un DMG sin firmar." >&2
-    exit 1
+    return
   fi
   echo "==> Firmando el sidecar con Developer ID Application"
   local keychain="$HOME/Library/Keychains/smartcaja-sign.keychain-db"

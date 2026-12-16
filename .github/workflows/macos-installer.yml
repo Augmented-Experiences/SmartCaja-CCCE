@@ -1,5 +1,7 @@
 name: Instalador macOS
 
+# El release completo (Windows + Mac) lo publica desktop-build.yml.
+# Este workflow queda para reconstruir solo los DMG cuando haga falta.
 on:
   workflow_dispatch:
 
@@ -10,26 +12,24 @@ jobs:
   dmg:
     name: DMG (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             label: apple-silicon
-          - os: macos-15-intel
+          - os: macos-26-intel
             label: intel
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/setup-node@v4
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: "22"
+          node-version: "20"
 
       - name: Empaquetar sidecar e instalador
         env:
@@ -41,14 +41,16 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
           set -euo pipefail
+          python -m venv venv
           if [ -z "${APPLE_CERTIFICATE}" ]; then
-            echo "Sin certificado de Developer ID: no se construye un DMG sin firmar."
-            exit 1
+            unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY
+            echo "Sin certificado de Developer ID: el DMG queda sin firmar."
           fi
           bash desktop/scripts/build-backend.sh --installer
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: SmartCaja-macos-${{ matrix.label }}
           path: desktop/src-tauri/target/release/bundle/dmg/*.dmg
           if-no-files-found: error
+          retention-days: 14
